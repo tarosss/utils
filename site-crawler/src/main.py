@@ -11,7 +11,7 @@ with sync_playwright() as p:
         }
     )
 
-    page.goto("https://nhentai.net/g/435258/", wait_until="domcontentloaded", timeout=60000)
+    page.goto("https://zekamashi.net/202607-event/furansu-oshu-rengo-5/", wait_until="domcontentloaded", timeout=60000)
 
     page.screenshot(
         path="/app/screenshots/example.png",

@@ -1,9 +1,13 @@
 import requests
 import random
 import time
+import boto3
+import io
+base_url = "https://i3.nhentai.net/galleries/2838057/{}.jpg"
+max_page = 13
 
-base_url = ""
-max_page = 56
+s3 = boto3.client('s3')
+bucket_name = 'sample-bucket-164971840587-ap-northeast-1-an'
 for i in range(1, max_page + 1):
     url = base_url.format(i)
 
@@ -15,8 +19,11 @@ for i in range(1, max_page + 1):
             )
 
             if response.status_code == 200:
-                with open(f"downloads/{i}.webp", "wb") as f:
-                    f.write(response.content)
+                s3.upload_fileobj(
+                    io.BytesIO(response.content),
+                    bucket_name,
+                    f'sample/{i}.webp'
+                )
 
                 print(f"Downloaded: {i}.webp")
                 break

@@ -24,4 +24,4 @@ COPY src ./src
 
 RUN mkdir -p /app/screenshots /app/downloads
 
-CMD ["python", "src/main.py"]
+CMD ["python", "src/download-image.py"]
