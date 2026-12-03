@@ -1,0 +1,2 @@
+# このコマンドで実行
+docker run --platform linux/amd64 --rm --entrypoint bash -v "$PWD":/work -w /work public.ecr.aws/lambda/provided:al2023 ./build-ffmpeg-layer.sh
