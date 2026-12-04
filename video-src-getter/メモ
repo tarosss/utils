@@ -1,0 +1,6 @@
+dockerビルドしてESRにアップロードするコマンド
+
+
+docker build --platform linux/amd64 --provenance=false --sbom=false -t video-src-getter .
+docker tag video-src-getter:latest ${ACCOUNT_ID}.dkr.ecr.ap-northeast-1.amazonaws.com/video-src-getter:latest
+docker push ${ACCOUNT_ID}.dkr.ecr.ap-northeast-1.amazonaws.com/video-src-getter:latest

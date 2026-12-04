@@ -1,0 +1,20 @@
+FROM public.ecr.aws/lambda/nodejs:20
+
+RUN dnf install -y \
+  nss atk at-spi2-atk cups-libs libdrm libXcomposite libXdamage \
+  libXrandr mesa-libgbm pango alsa-lib libxkbcommon \
+  libXcursor libXi libXtst libXScrnSaver gtk3 \
+  && dnf clean all
+
+COPY package.json tsconfig.json ${LAMBDA_TASK_ROOT}/
+COPY src ${LAMBDA_TASK_ROOT}/src
+
+# 全ユーザー（Lambda実行ユーザー sbx_user）からアクセスできる固定パスを指定
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+
+RUN npm install
+RUN npx playwright install chromium && chmod -R 755 /ms-playwright
+RUN npx tsc
+
+CMD ["dist/index.handler"]

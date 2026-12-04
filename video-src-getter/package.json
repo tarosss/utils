@@ -1,0 +1,13 @@
+{
+  "name": "lambda-video-scraper",
+  "version": "1.0.0",
+  "dependencies": {
+    "aws-lambda": "^1.0.7",
+    "playwright": "^1.49.0"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.145",
+    "@types/node": "^20.11.0",
+    "typescript": "^5.4.0"
+  }
+}
