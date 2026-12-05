@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import json
 import os
 import subprocess
@@ -11,15 +12,12 @@ FFMPEG_PATH = "/opt/bin/ffmpeg"
 
 
 def lambda_handler(event, context):
-    # テスト用JSONからオブジェクト名（キー）を取得
-    # 例: {"object_key": "raw/sample.mp4"}
     if "object_key" not in event:
         raise ValueError("テストJSONに 'object_key' が指定されていません。")
 
     object_key = urllib.parse.unquote_plus(event["object_key"])
     filename = os.path.basename(object_key)
 
-    # 【無限ループ防止】すでに無害化済みフォルダ(clean/)のファイルなら処理をスキップ
     if object_key.startswith("clean/"):
         print(f"Skip already sanitized file: {object_key}")
         return {
@@ -27,12 +25,10 @@ def lambda_handler(event, context):
             "body": json.dumps({"message": "Skipped already sanitized file"}),
         }
 
-    # ファイル名と拡張子を分割してサフィックス "_c" を付与（例: sample.mp4 -> sample_c.mp4）
-    stem, ext = os.path.splitext(filename)
-    # 出力はMP4コンテナとして統一（元の拡張子が .mov などの場合も .mp4 にする）
+    # サフィックス "_c" を付与（例: sample.mp4 -> sample_c.mp4）
+    stem, _ = os.path.splitext(filename)
     output_filename = f"{stem}_c.mp4"
 
-    # 出力先のキーを決定（例: raw/sample.mp4 -> clean/sample_c.mp4）
     if object_key.startswith("raw/"):
         dir_prefix = os.path.dirname(object_key).replace("raw", "clean", 1)
         dest_key = f"{dir_prefix}/{output_filename}"
@@ -41,28 +37,32 @@ def lambda_handler(event, context):
 
     input_path = f"/tmp/input_{filename}"
     output_path = f"/tmp/{output_filename}"
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
     try:
         # 1. バケットから元動画をダウンロード
         print(f"Downloading: s3://{BUCKET_NAME}/{object_key}")
         s3.download_file(BUCKET_NAME, object_key, input_path)
 
-        # 2. FFmpegで不要ストリーム・メタデータ・チャプターを削除し再エンコード
+        # 2. FFmpegで無害化＋ローカルPCで確認できるコメントメタデータを付与
         command = [
             FFMPEG_PATH,
             "-y",
             "-i",
             input_path,
-            # 映像・音声のみを出力（データストリームや添付ファイルを除外）
+            # 映像・音声のみを出力
             "-map",
             "0:v:0",
             "-map",
             "0:a:0?",
-            # メタデータとチャプターを完全に削除
+            # 元のメタデータとチャプターを全消去
             "-map_metadata",
             "-1",
             "-map_chapters",
             "-1",
+            # ローカルPCの「プロパティ＞詳細」で確認できる無害化済みの印
+            "-metadata",
+            f"comment=sanitized ({today_str})",
             # 再エンコード
             "-c:v",
             "libx264",
@@ -86,13 +86,19 @@ def lambda_handler(event, context):
             check=True,
         )
 
-        # 3. 無害化済みファイル（_c付き）を clean/ フォルダへアップロード
+        # 3. S3へアップロード（S3側にも判別用メタデータを付与）
         print(f"Uploading sanitized file to: s3://{BUCKET_NAME}/{dest_key}")
         s3.upload_file(
             output_path,
             BUCKET_NAME,
             dest_key,
-            ExtraArgs={"ContentType": "video/mp4"},
+            ExtraArgs={
+                "ContentType": "video/mp4",
+                "Metadata": {
+                    "sanitized": "true",
+                    "sanitized-date": today_str,
+                },
+            },
         )
 
         return {
